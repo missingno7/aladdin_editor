@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aladdin-dos-editor"
+version = "0.1.0"
+description = "Bootstrap GUI asset viewer and reverse-engineering toolkit for Disney's Aladdin DOS"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {text = "Research project"}
+
+[project.scripts]
+aladdin-editor = "aladdin_editor.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

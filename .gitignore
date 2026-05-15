@@ -1,0 +1,4 @@
+.idea
+__pycache__
+game_data
+.pytest_cache

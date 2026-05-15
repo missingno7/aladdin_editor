@@ -1,0 +1,164 @@
+MZ header
+=========
+Path: game_data/aladdin.exe
+Actual file size: 156024 bytes
+Declared MZ size: 156024 bytes
+Header size: 2048 bytes
+Load image size: 153976 bytes
+Entrypoint: 0000:0000 (linear 0x00000)
+Initial stack: 25E6:0100 (linear 0x25F60)
+Relocations: 394
+Relocation table offset: 0x003E
+Min extra paragraphs: 103
+Max extra paragraphs: 65535
+
+Embedded \tom\ development asset strings
+========================================
+         0x18F17  \tom\CAMEL.xis
+         0x18F28  \tom\CHARMA.xun
+         0x18F3A  \tom\CHARMB.xun
+         0x18F4C  \tom\FLAMES.xun
+         0x18F5E  \tom\GAZA.xun
+         0x18F6E  \tom\GAZB.xis
+         0x18F7E  \tom\JUGGA.xis
+         0x18F8F  \tom\JUGGB.xis
+         0x18FA0  \tom\POLE.xis
+         0x18FB0  \tom\ROPE.xis
+         0x18FC0  \tom\SPIT.xun
+         0x18FD0  \tom\THIEFA.xun
+         0x18FE2  \tom\THIEFB.xis
+         0x18FF4  \tom\THROW.xun
+         0x19005  \tom\RASOULA.xis
+         0x19018  \tom\RASOULB.xis
+         0x1902B  \tom\RASOULC.xis
+         0x1903E  \tom\RASOULD.xis
+         0x19051  \tom\BLOCK.xis
+         0x19062  \tom\IAGOA.xis
+         0x19073  \tom\IAGOB.xis
+         0x19084  \tom\SNAKE.xis
+         0x19095  \tom\SPIKE.xis
+         0x190A6  \tom\BALLA.xis
+         0x190B7  \tom\BALLB.xis
+         0x190C8  \tom\BATS.xis
+         0x190D8  \tom\SKELA.xis
+         0x190E9  \tom\SKELB.xis
+         0x190FA  \tom\SKELC.xis
+         0x1910B  \tom\SKELD.xis
+         0x1911C  \tom\WALLSPK.xun
+         0x1912F  \tom\COMET.xis
+         0x19140  \tom\JEWEL.xun
+         0x19151  \tom\LEDGES.xun
+         0x19163  \tom\SHIVA.xis
+         0x19174  \tom\SHIVB.xis
+         0x19185  \tom\SHIVC.xis
+         0x19196  \tom\SHIVD.xis
+         0x191A7  \tom\SHIVE.xis
+         0x191B8  \tom\SHIVF.xis
+         0x191C9  \tom\STATA.xis
+         0x191DA  \tom\STATB.xis
+         0x191EB  \tom\LAMP.xun
+         0x191FB  \tom\GEYSER.xis
+         0x1920D  \tom\BUBBA.xis
+         0x1921E  \tom\BUBBB.xis
+         0x1922F  \tom\CAVE.xis
+         0x1923F  \tom\ROCK.xun
+         0x1924F  \tom\WALL.xun
+         0x1925F  \tom\BOULDER.xun
+         0x19272  \tom\BALLOON.xis
+         0x19285  \tom\GFING.xis
+         0x19296  \tom\GSPRING.xis
+         0x192A9  \tom\POP.xis
+         0x192B8  \tom\CARPET.xun
+         0x192CA  \tom\FIRE.xis
+         0x192DA  \tom\FISH.xis
+         0x192EA  \tom\FLAMA.xis
+         0x192FB  \tom\FLAMB.xis
+         0x1930C  \tom\GODSA.xis
+         0x1931D  \tom\GODSB.xis
+         0x1932E  \tom\JAFA.xis
+         0x1933E  \tom\JAFB.xis
+         0x1934E  \tom\JAFC.xis
+         0x1935E  \tom\JAFD.xis
+         0x1936E  \tom\JAFE.xis
+         0x1937E  \tom\SPLASH.xis
+         0x19390  \tom\ABURUN.xun
+         0x193A2  \tom\stars.xis
+         0x193B3  \tom\GHOST.xun
+         0x193C4  \tom\IBOSSA.xun
+         0x193D6  \tom\IBOSSB.xis
+         0x193E8  \tom\IBOSSC.xis
+         0x193FA  \tom\LIGHT.xis
+         0x1940B  \tom\ABU_1.xun
+         0x1941C  \tom\ABU_2.xis
+         0x1942D  \tom\ABU_3.xis
+         0x1943E  \tom\ABU_4.xis
+         0x1944F  \tom\ABU_5.xis
+         0x19460  \tom\ABU_6.xis
+         0x19499  \tom\al_rgb.rgb
+         0x194A9  \tom\status.rgb
+         0x194B9  \tom\status.xis
+         0x194C9  \tom\alpha.xun
+         0x194D8  \tom\bl_poof1.xis
+         0x194EA  \tom\bl_puff.xis
+         0x194FB  \tom\ob_icons.xun
+         0x1950D  \tom\genie.xun
+         0x1951C  \tom\ob_expl.xis
+         0x1952D  \tom\nw_icons.xun
+         0x1953F  \tom\pedda.xun
+         0x1954E  \tom\peddb.xun
+         0x1955D  \tom\peddc.xis
+         0x1956C  \tom\peddd.xis
+         0x1957B  \tom\pedde.xis
+         0x1958A  \tom\peddf.xun
+         0x19599  \tom\peddg.xun
+         0x195A8  \tom\bigfat.xis
+         0x195B8  \tom\medium.xis
+         0x195C8  \tom\tallthin.xis
+         0x195DB  \tom\al00.xis
+         0x195E9  \tom\al10.xis
+         0x195F7  \tom\al20.xis
+         0x19605  \tom\al30.xis
+         0x19613  \tom\al40.xis
+         0x19621  \tom\al50.xis
+         0x19630  \tom\m1_blk.pac
+         0x19640  \tom\m1_rgb.rgb
+         0x19650  \tom\m1_con.flr
+         0x19660  \tom\p1_par.pac
+         0x19670  \tom\l1_map.pac
+         0x19680  \tom\l1_obt.obt
+         0x19690  \tom\l1_spe.spe
+         0x196A0  \tom\l1_flr.flr
+         0x196B0  \tom\l1_alt.flr
+         0x196C0  \tom\temple.pac
+         0x196D0  \tom\temple.rgb
+         0x196E0  \tom\stall.jam
+         0x196EF  \tom\genie.jam
+         0x196FE  \tom\bonus.xun
+         0x1970D  \tom\jamie.jam
+         0x1971C  \tom\disney.jam
+         0x1972C  \tom\moon.jam
+         0x1973A  \tom\the_end.jam
+         0x1974B  \tom\mountain.jam
+         0x1975D  \tom\palace.jam
+         0x1976D  \tom\complete.jam
+         0x1977F  \tom\continue.jam
+         0x19791  \tom\jafar.jam
+         0x197A0  \tom\nicetry.jam
+         0x197B1  \tom\bonlev.jam
+         0x197C1  \tom\logobak.jam
+         0x197D2  \tom\rugend.xis
+         0x197E2  \tom\kiss.xis
+         0x197F1  \tom\para3.xis
+         0x19800  \tom\rugpar.xis
+         0x19810  \tom\border.xis
+         0x19820  \tom\alogo.xis
+         0x1982F  \tom\abu.xis
+         0x1983C  \tom\aladdin.xun
+         0x1984D  \tom\beard.xun
+         0x1985C  \tom\guard.xis
+         0x1986B  \tom\iago.xis
+         0x19879  \tom\jafmad.xis
+         0x19889  \tom\jafold.xis
+         0x19899  \tom\jafsly.xis
+         0x198A9  \tom\lionhead.xis
+         0x198BB  \tom\princess.xis
