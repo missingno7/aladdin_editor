@@ -30,6 +30,13 @@ OBJECT_TYPE_INFO: dict[int, ObjectTypeInfo] = {
     # Strongly placement-derived: one near the playable start in essentially
     # every ordinary side-scrolling level.
     0x04: ObjectTypeInfo("Player start", "high", "One start marker per ordinary level; placement matches the entry point."),
+    0x12: ObjectTypeInfo(
+        "Fat enemy",
+        "high",
+        "Confirmed from gameplay marker correlation; BIGFAT.XIS is the matching enemy sprite family.",
+        sprite_assets=("bigfat.xis",),
+        preview_sprite="bigfat.xis",
+    ),
     0x14: ObjectTypeInfo(
         "Knife juggler enemy",
         "high",
@@ -40,7 +47,13 @@ OBJECT_TYPE_INFO: dict[int, ObjectTypeInfo] = {
     # Explicit text/iconography in the source object table bitmap.
     0x40: ObjectTypeInfo("Checkpoint", "high", "The object-table tile itself is labelled CP."),
     0x50: ObjectTypeInfo("Genie heart", "high", "Blue heart icon; matches the health-restoring pickup used by Aladdin."),
-    0x53: ObjectTypeInfo("Genie token / gold pickup", "medium", "Gold round pickup icon; retained as a cautious label until the DOS spawn routine is named."),
+    0x53: ObjectTypeInfo(
+        "Gem / jewel pickup candidate",
+        "medium",
+        "Sparse collectible placement and JEWEL.XUN's animated gem frames are a strong working match; generator routine still needs final confirmation.",
+        sprite_assets=("jewel.xun",),
+        preview_sprite="jewel.xun",
+    ),
     0x55: ObjectTypeInfo("1-up", "high", "The object-table tile itself is labelled 1UP."),
     0x5C: ObjectTypeInfo(
         "Window hand throwing pots",
@@ -49,16 +62,25 @@ OBJECT_TYPE_INFO: dict[int, ObjectTypeInfo] = {
         sprite_assets=("throw.xun",),
         preview_sprite="throw.xun",
     ),
-    0x60: ObjectTypeInfo("Apple pickup", "high", "Red apple icon and very dense level placement match apple ammunition pickups."),
+    0x60: ObjectTypeInfo(
+        "Apple pickup",
+        "high",
+        "Red apple object marker and very dense placement match apple ammunition pickups; NW_ICONS.XUN is the compact apple-like runtime preview candidate.",
+        sprite_assets=("nw_icons.xun",),
+        preview_sprite="nw_icons.xun",
+    ),
     0x61: ObjectTypeInfo("Apple cluster / multi-pickup candidate", "medium", "Five red dots beside the apple row in the object table; DOS routine still needs naming."),
     0x6B: ObjectTypeInfo("Lamp-shaped special pickup / objective candidate", "medium", "Golden lamp-like icon; appears once in the lamp-oriented cave level."),
-    0xAB: ObjectTypeInfo(
+    0x74: ObjectTypeInfo(
         "Spitting camel",
         "high",
-        "Confirmed from gameplay marker correlation; CAMEL.XIS contains the mount/plume animation.",
-        sprite_assets=("camel.xis",),
+        "Confirmed from gameplay marker correlation; CAMEL.XIS is the matching body animation and SPIT.XUN contains the projectile family.",
+        sprite_assets=("camel.xis", "spit.xun"),
         preview_sprite="camel.xis",
     ),
+    # 0xAB had previously been tentatively labelled as the camel, but gameplay
+    # correlation corrected that: the spitting camel is 0x74.  Leave 0xAB
+    # intentionally unnamed until its runtime role is established.
 }
 
 
@@ -85,6 +107,21 @@ def extract_object_dispatch_pointers(load_image: bytes) -> tuple[int, ...]:
 
 def object_type_info(type_code: int) -> ObjectTypeInfo | None:
     return OBJECT_TYPE_INFO.get(type_code & 0xFF)
+
+
+def object_dispatch_aliases(pointers: tuple[int, ...]) -> dict[int, tuple[int, ...]]:
+    """Group raw type codes that share the same generator pointer.
+
+    Several tUME/object-table codes intentionally dispatch into the same near
+    routine.  Surfacing those aliases is useful during reverse engineering:
+    they often represent parameterized variants of one gameplay family rather
+    than unrelated objects.
+    """
+
+    grouped: dict[int, list[int]] = {}
+    for type_code, pointer in enumerate(pointers):
+        grouped.setdefault(pointer, []).append(type_code)
+    return {pointer: tuple(codes) for pointer, codes in grouped.items()}
 
 
 @dataclass(frozen=True)

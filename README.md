@@ -10,6 +10,7 @@ The project currently provides:
   - **Level preview** main tab that composites parallax + base tile pass + confirmed object sprite previews + priority/foreground tile pass, with raw object markers as a separate overlay on a whole-level draggable canvas,
   - direct mouse-drag panning inside the level, mouse-wheel scrolling, configurable `1×`–`5×` zoom, and independent pass toggles,
   - click-to-inspect object markers: raw packed word, position, OBT indices, generator pointer, and known sprite assets,
+  - optional `Floor contours` and `ALT floor contours` overlays reconstructed from `L?_FLR.FLR` / `L?_ALT.FLR` + `M?_CON.FLR`, with click-to-inspect raw contour records,
   - an editor-side compromise for parallax: the decoded level background is stretched across the whole map so the preview behaves like a normal map viewer rather than a tiny camera window,
   - game-data file browser,
   - `.RGB` palette preview,
@@ -51,7 +52,7 @@ The installed DOS data strongly suggests this split:
 - `L?_OBT.OBT` — object placement table grouped by 16px X columns; each value packs Y unit + raw object type code.
 - `L?_SPE.SPE` — special-tile/event metadata table.
 - `M?_BLK.PAC` — PAC-compressed 8x8 VGA tile banks plus tile metadata.
-- `M?_CON.FLR` — 16-byte collision contour profiles used by floor/contact routines.
+- `M?_CON.FLR` — 16-byte collision contour profiles used by floor/contact routines. Samples are `0 = no surface`, `1..16 = Y offset 0..15`.
 - `M?_RGB.RGB` — VGA palette data.
 - `P?_PAR.PAC` — PAC-compressed 8-bit indexed parallax/background bitmaps; decoded assets are 512×256 except `P9_PAR.PAC`, which is 320×256.
 - `*.XIS`, `*.XUN` — sprite/animation assets with working frame previews.
@@ -96,15 +97,15 @@ The level-side files share some syntax, but not the same semantics:
   ```
   where `packed_object.low_byte = y_unit` and `packed_object.high_byte = raw object type code`. Runtime coordinates are `x_unit*16+7`, `y_unit*16+14`.
 - `L?_SPE.SPE` remains a key-indexed variable-length lookup table used for special tile/event metadata.
-- `L?_FLR.FLR` and `L?_ALT.FLR` are key-indexed collision/floor lookup families; the loader transforms each non-terminator value by `+0x0100`.
-- `M?_CON.FLR` is a separate raw byte-table family. The collision code indexes it as `contour_index*16 + (x_px & 0x0F)`, strongly indicating 16-sample collision contour profiles.
+- `L?_FLR.FLR` and `L?_ALT.FLR` are key-indexed collision/floor lookup families. Each packed file word stores `low byte = y cell`, `high byte = zero-based contour profile index`; the loader transforms each non-terminator value by `+0x0100`, making the runtime high byte one-based.
+- `M?_CON.FLR` is a separate raw byte-table family. The collision code indexes it as `contour_index*16 + (x_px & 0x0F)`. A nonzero profile sample is decremented before being added to the 16px-aligned floor cell, so raw sample `1` means surface offset `0`, raw sample `16` means offset `15`, and raw `0` means no floor sample.
 
 ## Recommended next reverse-engineering path
 
 1. Trace the `ALADDIN.EXE` file-loading code around the embedded asset-template table.
 2. Decode the `M?_BLK.PAC` metadata words that precede the 8x8 tile graphics.
 3. Continue classifying raw OBT object type bytes by tracing their dispatch functions and matching them to sprite/object behavior. The editor now also confirms `T14` knife juggler, `T5C` window hand throwing pots, and `TAB` spitting camel, and draws first-frame sprite previews for those three types.
-4. Correlate `SPE`, `FLR`, `ALT`, and `CON` lookup values with map cells and in-game collision/special behavior; then add collision/special overlays.
+4. Continue correlating `SPE`, `FLR`, `ALT`, and `CON` lookup values with in-game collision/special behavior. Floor/ALT contour overlays are now present; the next missing piece is naming when the runtime switches between the primary and alternate floor families.
 5. Decode the `M?_BLK.PAC` metadata words that precede the 8x8 tile graphics more completely.
 6. Grow the sprite viewer into an object atlas for editor placement.
 

@@ -40,16 +40,18 @@ The editor now exposes conservative names for the codes below.  The raw hex code
 | Code | Editor label | Confidence | Evidence |
 |---:|---|---|---|
 | `0x04` | Player start | High | Appears once in nearly every ordinary side-scrolling level and sits at the playable entry point. |
+| `0x12` | Fat enemy | High | User-confirmed gameplay/marker correlation; matching sprite family `BIGFAT.XIS`. |
 | `0x14` | Knife juggler enemy | High | Confirmed by direct gameplay/marker correlation; sprite family `JUGGA.XIS` / `JUGGB.XIS`. |
 | `0x40` | Checkpoint | High | The source object-table tile is visibly labelled `CP`. |
 | `0x50` | Genie heart | High | Blue heart icon in the object table; matches the game's health pickup. |
-| `0x53` | Genie token / gold pickup | Medium | Gold round pickup icon; generator routine still needs a final semantic name. |
+| `0x53` | Gem / jewel pickup candidate | Medium | Distribution looks like a sparse collectible, and `JEWEL.XUN` is the matching animated gem sprite family; generator routine still needs final confirmation. |
 | `0x55` | 1-up | High | The source object-table tile is visibly labelled `1UP`. |
 | `0x5C` | Window hand throwing pots | High | Confirmed by direct gameplay/marker correlation; `THROW.XUN` contains the hand/pot animation. |
-| `0x60` | Apple pickup | High | Apple icon and dense placement throughout platforming levels. |
+| `0x60` | Apple pickup | High | Apple icon and dense placement throughout platforming levels. Preview is now bound to the compact apple-like `NW_ICONS.XUN` frame. |
 | `0x61` | Apple cluster / multi-pickup candidate | Medium | Adjacent red multi-dot icon in the pickup row; DOS generator still needs naming. |
 | `0x6B` | Lamp-shaped special pickup / objective candidate | Medium | Golden lamp-like icon and isolated placement in the lamp-oriented cave level. |
-| `0xAB` | Spitting camel | High | Confirmed by direct gameplay/marker correlation; `CAMEL.XIS` is the matching sprite sheet. |
+| `0x74` | Spitting camel | High | User-corrected gameplay/marker correlation; `CAMEL.XIS` is the matching body sprite sheet and `SPIT.XUN` contains the projectile family. |
+| `0xAB` | Unknown | — | Previously mislabelled as the camel. The correction moved camel to `0x74`; `0xAB` is intentionally unnamed again. |
 
 ## New editor-side object tooling
 
@@ -63,9 +65,11 @@ Object markers        — preserve the exact OBT anchor point and raw `Txx` labe
 The first sprite previews currently cover:
 
 ```text
-T14 -> JUGGA.XIS   (juggler preview; JUGGB.XIS is the companion family)
-T5C -> THROW.XUN   (window hand / pot animation)
-TAB -> CAMEL.XIS   (spitting camel)
+T12 -> BIGFAT.XIS   (fat enemy)
+T14 -> JUGGA.XIS    (juggler preview; JUGGB.XIS is the companion family)
+T5C -> THROW.XUN    (window hand / pot animation)
+T60 -> NW_ICONS.XUN (apple pickup preview candidate)
+T74 -> CAMEL.XIS    (spitting camel; SPIT.XUN is the projectile family)
 ```
 
 These previews are intentionally **recognition aids**, anchored approximately at the OBT point, not yet pixel-perfect runtime spawn-origin reproduction.
@@ -79,15 +83,28 @@ Clicking an object marker in Level Preview now prints:
 - raw generator pointer from the `0x4E66` object dispatch table when `ALADDIN.EXE` is available,
 - known sprite asset names.
 
-The confirmed raw generator offsets for the three newly named types in the supplied EXE load image are:
+The confirmed raw generator offsets for the corrected/newly named types in the supplied EXE load image are:
 
 ```text
+T12 -> 0x82A3
 T14 -> 0x17EE
 T5C -> 0x1136
-TAB -> 0x2EF0
+T74 -> 0x2A1E
 ```
 
-`TAB` is retained as a runtime-semantic mapping because direct gameplay/marker observation is stronger than an unresolved source-object-table icon mismatch at code `0xAB`.
+`TAB` / `0xAB` is no longer treated as the camel.  It remains a useful raw marker to investigate, but not a semantic mapping.
+
+### Shared generator families surfaced in the inspector
+
+The object inspector now prints all raw type codes that share the same generator pointer.  This is immediately useful for grouping variants before their final semantics are known:
+
+```text
+T74, T9A, TD4 -> generator 0x2A1E  (camel-family generator; T74 is confirmed camel)
+T7C, TAB, TDC -> generator 0x2EF0  (unknown shared family; TAB is not camel)
+T49, T4E, T53, T58 -> generator 0x2ECB  (pickup-like shared family; T53 is the gem/jewel candidate)
+```
+
+The fact that `T74/T9A/TD4` share a generator makes it likely that some object-table codes are variants or parameters of one runtime family rather than one-to-one unique gameplay classes.
 
 ## High-value next reverse-engineering steps
 
@@ -108,7 +125,7 @@ A full-level editor canvas cannot use a single game-exact parallax sample, becau
 ```text
 parallax bitmap stretched to the full world map extent
 → base tile pass
-→ recognized object sprite previews
+→ recognized object sprite previews rendered with `AL_RGB.RGB`
 → foreground / priority tile pass
 → object markers / labels as UI overlay
 ```

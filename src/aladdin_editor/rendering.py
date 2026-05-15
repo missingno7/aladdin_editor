@@ -21,10 +21,12 @@ CELL_FOREGROUND = 0x4000
 class IndexedSpritePreview:
     """Small indexed sprite used for semantic object previews in the editor.
 
-    The sprite pixels use the same palette indices as the loaded level palette;
-    index 0 is treated as transparent.  The current anchors are intentionally
-    approximate and are meant as visual recognition aids until the exact spawn
-    origins are traced per object generator.
+    The sprite pixels keep their original palette indices; index 0 is treated as
+    transparent.  Runtime character/object artwork uses AL_RGB rather than the
+    per-map M?_RGB background palette, so the overview renderer accepts a
+    separate object palette.  The current anchors are intentionally approximate
+    and are meant as visual recognition aids until the exact spawn origins are
+    traced per object generator.
     """
 
     source_name: str
@@ -270,6 +272,7 @@ def render_level_overview_rgb(
     parallax: ParallaxImage | None = None,
     object_table: ObjectTable | None = None,
     object_sprites: Mapping[int, IndexedSpritePreview] | None = None,
+    object_palette: tuple[tuple[int, int, int], ...] | None = None,
     show_parallax: bool = True,
     show_base_tiles: bool = True,
     show_known_object_sprites: bool = True,
@@ -340,6 +343,7 @@ def render_level_overview_rgb(
     def draw_known_object_sprites() -> None:
         if object_table is None or not object_sprites:
             return
+        sprite_palette = object_palette if object_palette else palette
         for item in object_table.instances:
             sprite = object_sprites.get(item.type_code)
             if sprite is None:
@@ -359,7 +363,7 @@ def render_level_overview_rgb(
                     color_index = sprite.pixels[sprite_row + sx]
                     if color_index == 0:
                         continue
-                    r, g, b = _safe_palette_color(palette, color_index)
+                    r, g, b = _safe_palette_color(sprite_palette, color_index)
                     dst = frame_row + dst_x * 3
                     frame[dst:dst + 3] = bytes((r, g, b))
 

@@ -51,6 +51,7 @@ def test_overview_renderer_accepts_known_object_sprite_previews() -> None:
     bank = parse_block_bank_pac(GAME / "m1_blk.pac")
     parallax = parse_parallax_pac(GAME / "p1_par.pac")
     palette = parse_rgb_palette(GAME / "m1_rgb.rgb").rgb888()
+    object_palette = parse_rgb_palette(GAME / "al_rgb.rgb").rgb888()
     objects = parse_object_table(GAME / "l1_obt.obt")
     sheet = parse_sprite(GAME / "camel.xis")
     frame = sheet.frames[0]
@@ -68,7 +69,8 @@ def test_overview_renderer_accepts_known_object_sprite_previews() -> None:
         palette,
         parallax=parallax,
         object_table=objects,
-        object_sprites={0xAB: sprite},
+        object_sprites={0x74: sprite},
+        object_palette=object_palette,
         show_known_object_sprites=True,
     )
     assert len(rgb) == level.width * 8 * level.height * 8 * 3

@@ -22,9 +22,12 @@ from .formats.rgb import parse_rgb_palette
 from .formats.jam import parse_jam
 from .formats.sprite import SpriteSheet, parse_sprite
 from .formats.tables import parse_terminated_word_table
+from .formats.specials import SpecialTable, parse_special_table
+from .formats.floors import ContourBank, FloorTable, parse_contour_bank, parse_floor_table
 from .formats.objects import (
     ObjectTable,
     extract_object_dispatch_pointers,
+    object_dispatch_aliases,
     object_type_info,
     parse_object_table,
 )
@@ -56,9 +59,15 @@ class AladdinBootstrapApp(tk.Tk):
         self._preview_block_bank: BlockBank | None = None
         self._preview_parallax = None
         self._preview_objects: ObjectTable | None = None
+        self._preview_specials: SpecialTable | None = None
+        self._preview_floors: FloorTable | None = None
+        self._preview_alt_floors: FloorTable | None = None
+        self._preview_contours: ContourBank | None = None
         self._preview_object_sprites: dict[int, IndexedSpritePreview] = {}
         self._preview_palette: tuple[tuple[int, int, int], ...] = ()
+        self._preview_object_palette: tuple[tuple[int, int, int], ...] = self._load_object_preview_palette()
         self._object_dispatch_pointers = self._load_object_dispatch_pointers()
+        self._object_dispatch_aliases = object_dispatch_aliases(self._object_dispatch_pointers) if self._object_dispatch_pointers is not None else {}
         self._level_preview_photo = None
         self._level_preview_source_photo = None
         self._level_preview_drag_start: tuple[int, int] | None = None
@@ -126,12 +135,18 @@ class AladdinBootstrapApp(tk.Tk):
         self.level_preview_show_base_var = tk.BooleanVar(value=True)
         self.level_preview_show_object_sprites_var = tk.BooleanVar(value=True)
         self.level_preview_show_objects_var = tk.BooleanVar(value=True)
+        self.level_preview_show_specials_var = tk.BooleanVar(value=True)
+        self.level_preview_show_floors_var = tk.BooleanVar(value=False)
+        self.level_preview_show_alt_floors_var = tk.BooleanVar(value=False)
         self.level_preview_show_foreground_var = tk.BooleanVar(value=True)
         for text, var in (
             ("Parallax", self.level_preview_show_parallax_var),
             ("Base tiles", self.level_preview_show_base_var),
             ("Known object sprites", self.level_preview_show_object_sprites_var),
             ("Object markers", self.level_preview_show_objects_var),
+            ("Known special markers", self.level_preview_show_specials_var),
+            ("Floor contours", self.level_preview_show_floors_var),
+            ("ALT floor contours", self.level_preview_show_alt_floors_var),
             ("Foreground / priority tiles", self.level_preview_show_foreground_var),
         ):
             ttk.Checkbutton(controls, text=text, variable=var, command=self._render_level_preview).pack(side=tk.LEFT, padx=(0, 12))
@@ -140,7 +155,7 @@ class AladdinBootstrapApp(tk.Tk):
 
         self.level_preview_status_var = tk.StringVar(value="")
         ttk.Label(root, textvariable=self.level_preview_status_var, anchor="w").pack(fill=tk.X, pady=(0, 4))
-        self.level_preview_object_info_var = tk.StringVar(value="Click an object marker to inspect its raw entry, semantic label, and generator pointer.")
+        self.level_preview_object_info_var = tk.StringVar(value="Click an object, known special marker, or visible floor contour to inspect its raw table entry.")
         ttk.Label(root, textvariable=self.level_preview_object_info_var, anchor="w", justify=tk.LEFT).pack(fill=tk.X, pady=(0, 8))
 
         preview_box = ttk.LabelFrame(root, text="Whole-level layered preview — drag directly in the level to pan", padding=6)
@@ -462,6 +477,15 @@ class AladdinBootstrapApp(tk.Tk):
         if tabs:
             self.preview_notebook.select(tabs[0][0])
 
+    def _load_object_preview_palette(self) -> tuple[tuple[int, int, int], ...]:
+        palette_path = self.game_data / "al_rgb.rgb"
+        if not palette_path.exists():
+            return ()
+        try:
+            return parse_rgb_palette(palette_path).rgb888()
+        except Exception:
+            return ()
+
     def _load_object_dispatch_pointers(self) -> tuple[int, ...] | None:
         exe_path = self.game_data / "aladdin.exe"
         if not exe_path.exists():
@@ -499,32 +523,87 @@ class AladdinBootstrapApp(tk.Tk):
         return previews
 
     def _inspect_level_preview_object(self, event: tk.Event) -> None:
-        objects = self._preview_objects
-        if objects is None or not objects.instances:
-            return
         zoom = self._level_preview_zoom()
         world_x = self.level_preview_canvas.canvasx(int(event.x)) / zoom
         world_y = self.level_preview_canvas.canvasy(int(event.y)) / zoom
-        nearest = min(
-            objects.instances,
-            key=lambda item: (item.x_px - world_x) ** 2 + (item.y_px - world_y) ** 2,
-        )
-        distance_sq = (nearest.x_px - world_x) ** 2 + (nearest.y_px - world_y) ** 2
-        if distance_sq > 18 ** 2:
-            self.level_preview_object_info_var.set("No object marker near the clicked position.")
+
+        candidates: list[tuple[float, str, object]] = []
+        objects = self._preview_objects
+        if objects is not None:
+            for item in objects.instances:
+                distance_sq = (item.x_px - world_x) ** 2 + (item.y_px - world_y) ** 2
+                if distance_sq <= 18 ** 2:
+                    candidates.append((distance_sq, "object", item))
+
+        specials = self._preview_specials
+        if specials is not None:
+            for item in specials.known_instances:
+                distance_sq = (item.x_px - world_x) ** 2 + (item.y_px - world_y) ** 2
+                if distance_sq <= 14 ** 2:
+                    candidates.append((distance_sq, "special", item))
+
+        contours = self._preview_contours
+        if contours is not None:
+            floor_tables: list[FloorTable] = []
+            if self.level_preview_show_floors_var.get() and self._preview_floors is not None:
+                floor_tables.append(self._preview_floors)
+            if self.level_preview_show_alt_floors_var.get() and self._preview_alt_floors is not None:
+                floor_tables.append(self._preview_alt_floors)
+            for table in floor_tables:
+                for item in table.instances:
+                    points = item.contour_points(contours)
+                    if not points:
+                        continue
+                    nearest_point_sq = min((x - world_x) ** 2 + (y - world_y) ** 2 for x, y in points)
+                    if nearest_point_sq <= 12 ** 2:
+                        candidates.append((nearest_point_sq, "floor", item))
+
+        if not candidates:
+            self.level_preview_object_info_var.set("No object, known special marker, or visible floor contour near the clicked position.")
             return
+
+        _distance_sq, kind, nearest = min(candidates, key=lambda item: item[0])
+        if kind == "special":
+            info = nearest.type_info
+            semantic = info.name if info is not None else "unknown"
+            confidence = info.confidence if info is not None else "—"
+            category = info.category if info is not None else "—"
+            note = info.note if info is not None else "—"
+            self.level_preview_object_info_var.set(
+                f"Selected SPE S{nearest.code:02X} {semantic} | confidence {confidence} | category {category} | "
+                f"cell {nearest.x_unit},{nearest.y_unit} / marker {nearest.x_px},{nearest.y_px}px | "
+                f"raw 0x{nearest.raw_value:04X} | SPE entry {nearest.entry_index}:{nearest.value_index} | {note}"
+            )
+            return
+
+        if kind == "floor":
+            profile = self._preview_contours.profile(nearest.profile_index) if self._preview_contours is not None else None
+            samples = "—" if profile is None else ",".join(str(value) for value in profile.samples)
+            nonzero = "—" if profile is None else str(profile.nonzero_count)
+            self.level_preview_object_info_var.set(
+                f"Selected {nearest.source_kind} contour profile {nearest.profile_index} | "
+                f"cell {nearest.x_unit},{nearest.y_unit} / base {nearest.x_px},{nearest.y_px}px | "
+                f"raw 0x{nearest.raw_value:04X} | {nearest.source_kind} entry {nearest.entry_index}:{nearest.value_index} | "
+                f"nonzero samples {nonzero}/16 | raw CON samples [{samples}]"
+            )
+            return
+
         info = nearest.type_info
         semantic = info.name if info is not None else "unknown"
         confidence = info.confidence if info is not None else "—"
         sprite_assets = ", ".join(info.sprite_assets) if info is not None and info.sprite_assets else "—"
         generator = "—"
+        generator_aliases = "—"
         if self._object_dispatch_pointers is not None:
-            generator = f"0x{self._object_dispatch_pointers[nearest.type_code]:04X}"
+            generator_value = self._object_dispatch_pointers[nearest.type_code]
+            generator = f"0x{generator_value:04X}"
+            aliases = self._object_dispatch_aliases.get(generator_value, ())
+            generator_aliases = ", ".join(f"T{code:02X}" for code in aliases)
         self.level_preview_object_info_var.set(
             f"Selected T{nearest.type_code:02X} {semantic} | confidence {confidence} | "
             f"pos {nearest.x_px},{nearest.y_px}px | raw 0x{nearest.raw_value:04X} | "
             f"OBT entry {nearest.entry_index}:{nearest.value_index} | dispatch byte +0x{nearest.dispatch_offset:03X}, "
-            f"generator {generator} | sprite assets {sprite_assets}"
+            f"generator {generator} | generator aliases {generator_aliases} | sprite assets {sprite_assets}"
         )
 
     def _populate_level_preview_levels(self) -> None:
@@ -564,6 +643,14 @@ class AladdinBootstrapApp(tk.Tk):
             parallax = parse_parallax_pac(parallax_path) if parallax_path.exists() else None
             objects_path = self.game_data / f"{level_name.lower()}_obt.obt"
             objects = parse_object_table(objects_path) if objects_path.exists() else None
+            specials_path = self.game_data / f"{level_name.lower()}_spe.spe"
+            specials = parse_special_table(specials_path) if specials_path.exists() else None
+            floors_path = self.game_data / f"{level_name.lower()}_flr.flr"
+            alt_floors_path = self.game_data / f"{level_name.lower()}_alt.flr"
+            floors = parse_floor_table(floors_path, source_kind="FLR") if floors_path.exists() else None
+            alt_floors = parse_floor_table(alt_floors_path, source_kind="ALT") if alt_floors_path.exists() else None
+            contour_path = self.game_data / f"{block_stem}_con.flr"
+            contours = parse_contour_bank(contour_path) if contour_path.exists() else None
             object_sprites = self._load_preview_object_sprites(objects)
         except Exception as exc:
             self._clear_level_preview()
@@ -575,8 +662,12 @@ class AladdinBootstrapApp(tk.Tk):
         self._preview_palette = palette
         self._preview_parallax = parallax
         self._preview_objects = objects
+        self._preview_specials = specials
+        self._preview_floors = floors
+        self._preview_alt_floors = alt_floors
+        self._preview_contours = contours
         self._preview_object_sprites = object_sprites
-        self.level_preview_object_info_var.set("Click an object marker to inspect its raw entry, semantic label, and generator pointer.")
+        self.level_preview_object_info_var.set("Click an object, known special marker, or visible floor contour to inspect its raw table entry.")
         self._render_level_preview(reset_view=True)
 
     def _level_preview_zoom(self) -> int:
@@ -635,6 +726,7 @@ class AladdinBootstrapApp(tk.Tk):
             parallax=self._preview_parallax,
             object_table=self._preview_objects,
             object_sprites=self._preview_object_sprites,
+            object_palette=self._preview_object_palette,
             show_parallax=self.level_preview_show_parallax_var.get(),
             show_base_tiles=self.level_preview_show_base_var.get(),
             show_known_object_sprites=self.level_preview_show_object_sprites_var.get(),
@@ -658,6 +750,15 @@ class AladdinBootstrapApp(tk.Tk):
         visible_objects = 0
         if self.level_preview_show_objects_var.get() and self._preview_objects is not None:
             visible_objects = self._draw_level_preview_objects(zoom)
+        visible_specials = 0
+        if self.level_preview_show_specials_var.get() and self._preview_specials is not None:
+            visible_specials = self._draw_level_preview_specials(zoom)
+        visible_floors = 0
+        if self.level_preview_show_floors_var.get() and self._preview_floors is not None and self._preview_contours is not None:
+            visible_floors = self._draw_level_preview_floors(self._preview_floors, self._preview_contours, zoom, color="#00E5FF")
+        visible_alt_floors = 0
+        if self.level_preview_show_alt_floors_var.get() and self._preview_alt_floors is not None and self._preview_contours is not None:
+            visible_alt_floors = self._draw_level_preview_floors(self._preview_alt_floors, self._preview_contours, zoom, color="#FF4FD8")
 
         canvas_w = max(1, self.level_preview_canvas.winfo_width())
         canvas_h = max(1, self.level_preview_canvas.winfo_height())
@@ -668,6 +769,11 @@ class AladdinBootstrapApp(tk.Tk):
         layers = layer_counts(level_map)
         parallax_name = self._preview_parallax.path.name if self._preview_parallax is not None else "none"
         object_count = len(self._preview_objects.instances) if self._preview_objects is not None else 0
+        special_count = len(self._preview_specials.instances) if self._preview_specials is not None else 0
+        known_special_count = len(self._preview_specials.known_instances) if self._preview_specials is not None else 0
+        floor_count = len(self._preview_floors.instances) if self._preview_floors is not None else 0
+        alt_floor_count = len(self._preview_alt_floors.instances) if self._preview_alt_floors is not None else 0
+        contour_count = self._preview_contours.profile_count if self._preview_contours is not None else 0
         recognized_sprite_codes = len(self._preview_object_sprites)
         self.level_preview_status_var.set(
             f"{self.level_preview_level_var.get()} — whole map {map_w}×{map_h} px / "
@@ -675,7 +781,9 @@ class AladdinBootstrapApp(tk.Tk):
             f"parallax {parallax_name} stretched as editor background | "
             f"base {layers.base_count}, foreground {layers.foreground_count}, "
             f"objects {object_count} total / {visible_objects} markers, "
-            f"known sprite bindings {recognized_sprite_codes}"
+            f"specials {special_count} total / {known_special_count} named / {visible_specials} markers, "
+            f"FLR {floor_count} / {visible_floors} contours, ALT {alt_floor_count} / {visible_alt_floors} contours, "
+            f"CON profiles {contour_count}, known sprite bindings {recognized_sprite_codes}"
         )
 
     def _draw_level_preview_objects(self, zoom: int) -> int:
@@ -709,11 +817,109 @@ class AladdinBootstrapApp(tk.Tk):
                 )
         return visible
 
+    def _draw_level_preview_specials(self, zoom: int) -> int:
+        specials = self._preview_specials
+        if specials is None:
+            return 0
+        visible = 0
+        for item in specials.known_instances:
+            visible += 1
+            info = item.type_info
+            category = info.category if info is not None else "unknown"
+            if category == "hazard":
+                outline = "#ff8a24"
+                fill = "#3d1800"
+            elif category == "climb":
+                outline = "#4de8ff"
+                fill = "#002d38"
+            elif category == "ledge":
+                outline = "#b7ff4d"
+                fill = "#263800"
+            else:
+                outline = "#fff04d"
+                fill = "#332d00"
+            cx = item.x_px * zoom
+            cy = item.y_px * zoom
+            half = max(3, zoom * 2)
+            self.level_preview_canvas.create_rectangle(
+                cx - half,
+                cy - half,
+                cx + half,
+                cy + half,
+                outline=outline,
+                fill=fill,
+                stipple="gray50",
+                width=max(1, zoom // 2),
+                tags=("special-overlay",),
+            )
+            if zoom >= 2:
+                self.level_preview_canvas.create_text(
+                    cx + half + 2,
+                    cy + half + 1,
+                    anchor="nw",
+                    text=f"S{item.code:02X}",
+                    fill=outline,
+                    font=("TkDefaultFont", 8, "bold"),
+                    tags=("special-overlay",),
+                )
+        return visible
+
+    def _draw_level_preview_floors(self, floors: FloorTable, contours: ContourBank, zoom: int, *, color: str) -> int:
+        visible = 0
+        for item in floors.instances:
+            runs = item.contour_runs(contours)
+            if not runs:
+                continue
+            for run in runs:
+                if not run:
+                    continue
+                visible += 1
+                coords: list[float] = []
+                for x, y in run:
+                    coords.extend((x * zoom, y * zoom))
+                if len(run) == 1:
+                    x, y = run[0]
+                    radius = max(1, zoom // 2)
+                    self.level_preview_canvas.create_oval(
+                        x * zoom - radius,
+                        y * zoom - radius,
+                        x * zoom + radius,
+                        y * zoom + radius,
+                        outline=color,
+                        fill=color,
+                        tags=("floor-overlay",),
+                    )
+                else:
+                    self.level_preview_canvas.create_line(
+                        *coords,
+                        fill=color,
+                        width=max(1, zoom),
+                        tags=("floor-overlay",),
+                    )
+            if zoom >= 3:
+                first_points = item.contour_points(contours)
+                if first_points:
+                    x, y = first_points[0]
+                    self.level_preview_canvas.create_text(
+                        x * zoom,
+                        y * zoom - max(4, zoom * 2),
+                        anchor="sw",
+                        text=item.label,
+                        fill=color,
+                        font=("TkDefaultFont", 7, "bold"),
+                        tags=("floor-overlay",),
+                    )
+        return visible
+
     def _clear_level_preview(self) -> None:
         self._preview_level_map = None
         self._preview_block_bank = None
         self._preview_parallax = None
         self._preview_objects = None
+        self._preview_specials = None
+        self._preview_floors = None
+        self._preview_alt_floors = None
+        self._preview_contours = None
         self._preview_object_sprites = {}
         self._preview_palette = ()
         self._level_preview_photo = None
@@ -722,7 +928,7 @@ class AladdinBootstrapApp(tk.Tk):
         self.level_preview_canvas.delete("all")
         self.level_preview_canvas.configure(scrollregion=(0, 0, 0, 0))
         self.level_preview_status_var.set("")
-        self.level_preview_object_info_var.set("Click an object marker to inspect its raw entry, semantic label, and generator pointer.")
+        self.level_preview_object_info_var.set("Click an object, known special marker, or visible floor contour to inspect its raw table entry.")
 
     def _show_palette(self, path: Path) -> None:
         palette = parse_rgb_palette(path)
